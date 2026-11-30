@@ -822,6 +822,62 @@ class TestAreYouLowBattery(unittest.TestCase):
             res3 = engine.poll_all_devices(force=True)
             self.assertEqual(read_calls, 2)
 
+    def test_sleep_guard_expires_and_wakes_device_without_force(self):
+        """Cached offline responses must NOT reset the sleep-guard timer; once expired, device wakes automatically."""
+        from areyoulowbattery.engine import BatteryEngine
+        engine = BatteryEngine()
+        prof = DeviceProfile(
+            name="UnitTest Sleep Wake Mouse",
+            category=DeviceCategory.MOUSE,
+            icon="🖱️",
+            match=DeviceMatch(vendor_id=0x373B, product_id=0x11D9, interface_number=1),
+            protocol="nordic_v1",
+        )
+        dev = HidrawDevice("/dev/hidraw99", 0x373B, 0x11D9, 1, "UnitTest Sleep Wake Mouse")
+        now = [1000.0]
+        responses = [
+            BatteryStatus(percentage=0, is_connected=False, details="Mouse asleep"),
+            BatteryStatus(percentage=80, is_connected=True, details="Live report"),
+        ]
+        read_calls = 0
+
+        def fake_get_handler(_proto):
+            mock_h = MagicMock()
+            def fake_read(*_args, **_kwargs):
+                nonlocal read_calls
+                read_calls += 1
+                return responses[min(read_calls - 1, len(responses) - 1)]
+            mock_h.read_battery = fake_read
+            return mock_h
+
+        with patch("areyoulowbattery.engine.time.time", side_effect=lambda: now[0]), \
+             patch("areyoulowbattery.engine.enumerate_hidraw", return_value=[dev]), \
+             patch.object(engine, "find_profile_for_device", return_value=prof), \
+             patch("areyoulowbattery.engine.get_handler", side_effect=fake_get_handler), \
+             patch.object(engine, "_poll_bluetooth_peripheral_batteries", return_value=[]), \
+             patch.object(engine, "_poll_sysfs_peripheral_batteries", return_value=[]):
+
+            # t=1000: asleep
+            r1 = engine.poll_all_devices(force=False)
+            self.assertFalse(r1[0][1].is_connected)
+            self.assertEqual(read_calls, 1)
+
+            # t=1010 and t=1020: suppressed, AND timestamp must stay at 1000.0
+            now[0] = 1010.0
+            engine.poll_all_devices(force=False)
+            now[0] = 1020.0
+            engine.poll_all_devices(force=False)
+            self.assertEqual(read_calls, 1)
+            self.assertEqual(engine._offline_devices[prof.name][1], 1000.0)
+
+            # t=1301 (>300s sleep guard TTL): re-queries automatically without force=True and wakes!
+            now[0] = 1301.0
+            r4 = engine.poll_all_devices(force=False)
+            self.assertEqual(read_calls, 2)
+            self.assertTrue(r4[0][1].is_connected)
+            self.assertEqual(r4[0][1].percentage, 80)
+            self.assertNotIn(prof.name, engine._offline_devices)
+
     def test_device_removal_and_ignored_devices(self):
         import tempfile
         from areyoulowbattery.engine import BatteryEngine, remove_device, load_ignored_devices, unignore_device
