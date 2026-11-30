@@ -1,0 +1,61 @@
+# Maintainer: Ryan <https://github.com/ryan-mant/AreYouLowBattery>
+pkgname=areyoulowbattery-bin
+pkgver=0.6.2
+pkgrel=1
+pkgdesc="Lightweight battery monitor & system tray for wireless gaming peripherals"
+arch=('x86_64')
+url="https://github.com/ryan-mant/AreYouLowBattery"
+license=('MIT')
+depends=('libglvnd' 'dbus' 'glib2' 'hicolor-icon-theme')
+provides=('areyoulowbattery')
+conflicts=('areyoulowbattery')
+options=('!strip')
+install=areyoulowbattery.install
+source_x86_64=(
+  "areyoulowbattery-${pkgver}.tar.gz::${url}/releases/download/v${pkgver}/areyoulowbattery-linux-x86_64.tar.gz"
+)
+# Update with `updpkgsums` or `makepkg -g` when bumping pkgver
+sha256sums_x86_64=('SKIP')
+
+package() {
+  install -d "${pkgdir}/opt/areyoulowbattery"
+  cp -a "${srcdir}/areyoulowbattery/." "${pkgdir}/opt/areyoulowbattery/"
+  chmod 0755 "${pkgdir}/opt/areyoulowbattery/areyoulowbattery"
+
+  install -d "${pkgdir}/usr/bin"
+  ln -s /opt/areyoulowbattery/areyoulowbattery "${pkgdir}/usr/bin/areyoulowbattery"
+
+  install -Dm644 "${srcdir}/areyoulowbattery/_internal/rules/99-areyoulowbattery.rules" \
+    "${pkgdir}/usr/lib/udev/rules.d/99-areyoulowbattery.rules"
+  install -Dm644 "${srcdir}/areyoulowbattery/_internal/assets/icon.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/areyoulowbattery.png"
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/user/areyoulowbattery.service" <<'EOF'
+[Unit]
+Description=AreYouLowBattery - Wireless Peripheral Battery Monitor & System Tray
+After=graphical-session.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/areyoulowbattery --tray
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/areyoulowbattery.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=AreYouLowBattery
+Comment=Lightweight battery monitor for wireless mice, keyboards and headsets
+Exec=/usr/bin/areyoulowbattery --tray
+Icon=areyoulowbattery
+Terminal=false
+Categories=Utility;System;HardwareSettings;
+StartupNotify=false
+EOF
+}

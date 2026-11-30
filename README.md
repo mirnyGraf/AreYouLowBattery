@@ -65,6 +65,15 @@ Most wireless gaming peripherals (especially popular enthusiast brands like Delu
 ### Option A: Standalone Binary (Recommended)
 
 #### Linux (Ubuntu, Debian, Fedora, Arch, Nobara, Mint, Pop!_OS)
+- **Debian / Ubuntu / Mint / Pop!_OS (`.deb`):**
+  Download `areyoulowbattery_<version>_amd64.deb` from the **[Releases](../../releases)** page and install it (udev rules and systemd user unit are configured automatically):
+  ```bash
+  sudo apt install ./areyoulowbattery_*_amd64.deb
+  systemctl --user enable --now areyoulowbattery.service
+  ```
+- **Arch Linux / CachyOS / EndeavourOS (`PKGBUILD`):**
+  AUR recipe is available under [`packaging/aur/`](packaging/aur/) (`makepkg -si`).
+- **Any Linux Distro (`--onedir` tarball / standalone binary):**
 1. Download **`areyoulowbattery-linux-x86_64.tar.gz`** (recommended `--onedir` bundle, much lower memory footprint) or `areyoulowbattery-linux-x86_64` from the **[Releases](../../releases)** page.
 2. Open a terminal in your download folder and run the automated one-step installer:
    ```bash

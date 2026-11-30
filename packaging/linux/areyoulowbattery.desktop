@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AreYouLowBattery
+Comment=Lightweight battery monitor for wireless mice, keyboards and headsets
+Exec=/usr/bin/areyoulowbattery --tray
+Icon=areyoulowbattery
+Terminal=false
+Categories=Utility;System;HardwareSettings;
+Keywords=battery;wireless;mouse;keyboard;headset;udev;
+StartupNotify=false
