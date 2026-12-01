@@ -601,6 +601,28 @@ class TestAreYouLowBattery(unittest.TestCase):
         picked = find_matching_asset(release_with_archive, platform="linux")
         self.assertEqual(picked["name"], "areyoulowbattery-linux-x86_64")
 
+    def test_updater_dialog_renders_markdown_notes(self):
+        from PySide6.QtWidgets import QApplication
+        from areyoulowbattery.updater import UpdateDialog
+
+        _app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        dlg = UpdateDialog(
+            {
+                "tag_name": "v0.6.4",
+                "body": "## Release Highlights\n- **Bold feature** works",
+                "assets": [],
+            },
+            parent=None,
+        )
+        try:
+            html = dlg.notes_browser.toHtml()
+            self.assertIn("Bold feature", html)
+            self.assertIn("<h2", html)
+            self.assertTrue(dlg.notes_browser.openExternalLinks())
+        finally:
+            dlg.close()
+            dlg.deleteLater()
+
     def test_updater_atomic_replace_executable_handles_symlink(self):
         from areyoulowbattery.updater import _atomic_replace_executable
 
@@ -1345,7 +1367,9 @@ class TestAreYouLowBattery(unittest.TestCase):
         cached_status = BatteryStatus(85, False, True, "Cached 85%")
         engine._recent_queries["Test Gaming Mouse"] = (prof, cached_status, time.time() - 30.0)
 
-        with patch("areyoulowbattery.engine.enumerate_hidraw", return_value=[dev]):
+        with patch("areyoulowbattery.engine.enumerate_hidraw", return_value=[dev]), \
+             patch.object(engine, "_poll_bluetooth_peripheral_batteries", return_value=[]), \
+             patch.object(engine, "_poll_sysfs_peripheral_batteries", return_value=[]):
             with patch("areyoulowbattery.engine.get_handler") as mock_get_handler:
                 # In game mode (in_game=True), recent query within 180s must be reused directly
                 # without calling the handler at all!
