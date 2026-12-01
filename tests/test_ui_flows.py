@@ -267,6 +267,193 @@ class TestFrontendButtonsAndFlows(unittest.TestCase):
         )
         self.assertGreater(m_center_alpha, 40)
 
+    def test_theme_presets_persistence_and_custom_colors(self):
+        from areyoulowbattery.i18n import get_language, set_language
+        from areyoulowbattery.themes import (
+            THEME_PRESETS,
+            get_active_theme,
+            get_active_theme_id,
+            pick_battery_color,
+            save_theme_settings,
+        )
+
+        tmp_dir = tempfile.mkdtemp()
+        try:
+            with patch.dict(os.environ, {"AREYOULOWBATTERY_CONFIG_DIR": tmp_dir}):
+                set_language("pt_BR")
+                save_theme_settings("vice_neon")
+                self.assertEqual(get_active_theme_id(), "vice_neon")
+                self.assertEqual(get_active_theme(), THEME_PRESETS["vice_neon"])
+                # Language setting must remain intact
+                self.assertEqual(get_language(), "pt_BR")
+
+                # Custom override on top of Vice Neon
+                save_theme_settings(
+                    "custom",
+                    custom_colors={"accent": "#ff00aa", "bar_high": "#00ff88"},
+                    base_preset="vice_neon",
+                )
+                t = get_active_theme()
+                self.assertEqual(t.accent, "#ff00aa")
+                self.assertEqual(t.bar_high, "#00ff88")
+                self.assertEqual(
+                    pick_battery_color(90, False, True, theme=t),
+                    "#00ff88",
+                )
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_theme_dialog_preset_reset_and_popup_live_apply(self):
+        from areyoulowbattery.theme_dialog import ThemeDialog
+        from areyoulowbattery.themes import THEME_PRESETS, get_active_theme_id
+
+        tmp_dir = tempfile.mkdtemp()
+        on_changed = MagicMock()
+        try:
+            with patch.dict(os.environ, {"AREYOULOWBATTERY_CONFIG_DIR": tmp_dir}):
+                popup = BatteryPopup(on_refresh=MagicMock(), settings_menu=QMenu())
+                dlg = ThemeDialog(on_theme_changed=on_changed)
+                try:
+                    dlg._preset_btns["vice_neon"].click()
+                    self.app.processEvents()
+                    self.assertEqual(get_active_theme_id(), "vice_neon")
+                    self.assertEqual(on_changed.call_count, 1)
+
+                    popup.apply_theme()
+                    self.assertIn(THEME_PRESETS["vice_neon"].bg_window, popup.container.styleSheet())
+
+                    dlg.btn_reset.click()
+                    self.app.processEvents()
+                    self.assertEqual(get_active_theme_id(), "vice_neon")
+
+                    dlg.btn_apply.click()
+                    self.app.processEvents()
+                    self.assertEqual(dlg.result(), QDialog.DialogCode.Accepted)
+                finally:
+                    dlg.close()
+                    dlg.deleteLater()
+                    popup.close()
+                    popup.deleteLater()
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_all_dialogs_and_menus_render_across_all_three_themes(self):
+        from areyoulowbattery.themes import (
+            THEME_PRESETS,
+            dialog_stylesheet,
+            menu_stylesheet,
+            save_theme_settings,
+        )
+        from areyoulowbattery.theme_dialog import ThemeDialog
+        from areyoulowbattery.updater import UpdateDialog
+
+        tmp_dir = tempfile.mkdtemp()
+        dev = DiscoveredDevice(
+            "Compx Wireless mouse 8k", 0x373B, 0x11D9, 1, "/dev/hidraw6", DeviceCategory.MOUSE, "🖱️"
+        )
+        try:
+            with patch.dict(os.environ, {"AREYOULOWBATTERY_CONFIG_DIR": tmp_dir}):
+                for tid, palette in THEME_PRESETS.items():
+                    save_theme_settings(tid)
+                    self.assertIn(palette.bg_window, menu_stylesheet())
+                    self.assertIn(palette.bg_window, dialog_stylesheet())
+
+                    with patch("areyoulowbattery.discovery_dialog.scan_unmapped_devices", return_value=[dev]), \
+                         patch("areyoulowbattery.udev_installer.are_udev_rules_installed", return_value=False):
+                        ddlg = DeviceDiscoveryDialog(profiles=[], on_profile_created=MagicMock())
+                        try:
+                            self.assertIn(palette.bg_window, ddlg.styleSheet())
+                            cards = ddlg.scroll_content.findChildren(DeviceConfigCard)
+                            self.assertEqual(len(cards), 1)
+                            self.assertIn(palette.bg_card, cards[0].styleSheet())
+                        finally:
+                            ddlg.close()
+                            ddlg.deleteLater()
+
+                    udlg = UpdateDialog({"tag_name": "v0.9.9", "body": "Notes", "assets": []}, parent=None)
+                    try:
+                        self.assertIn(palette.bg_window, udlg.styleSheet())
+                    finally:
+                        udlg.close()
+                        udlg.deleteLater()
+
+                    tdlg = ThemeDialog()
+                    try:
+                        self.assertIn(palette.bg_window, tdlg.styleSheet())
+                    finally:
+                        tdlg.close()
+                        tdlg.deleteLater()
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_all_screens_across_both_languages_and_all_themes(self):
+        from areyoulowbattery.i18n import get_language, set_language
+        from areyoulowbattery.themes import THEME_PRESETS, save_theme_settings
+        from areyoulowbattery.theme_dialog import ThemeDialog
+        from areyoulowbattery.updater import UpdateDialog
+
+        tmp_dir = tempfile.mkdtemp()
+        dev = DiscoveredDevice(
+            "Compx Wireless mouse 8k", 0x373B, 0x11D9, 1, "/dev/hidraw6", DeviceCategory.MOUSE, "🖱️"
+        )
+        prof = DeviceProfile(
+            "ATK A9 Air", DeviceCategory.MOUSE, "🖱️", DeviceMatch(0x373B, 0x11D9, interface_number=1), "nordic_v1"
+        )
+        stat = BatteryStatus(percentage=78, is_charging=True, is_connected=True, eta_seconds=900)
+        prev_lang = get_language()
+        try:
+            with patch.dict(os.environ, {"AREYOULOWBATTERY_CONFIG_DIR": tmp_dir}):
+                for lang in ("en_US", "pt_BR"):
+                    set_language(lang)
+                    for tid in THEME_PRESETS:
+                        save_theme_settings(tid)
+
+                        popup = BatteryPopup(on_refresh=MagicMock(), settings_menu=QMenu())
+                        try:
+                            popup.show()
+                            popup.update_devices([(prof, stat)])
+                            self.app.processEvents()
+                            self.assertFalse(popup.grab().isNull())
+                            popup.update_devices([])
+                            self.app.processEvents()
+                            self.assertFalse(popup.grab().isNull())
+                        finally:
+                            popup.close()
+                            popup.deleteLater()
+
+                        tdlg = ThemeDialog()
+                        try:
+                            tdlg.show()
+                            self.app.processEvents()
+                            self.assertNotIn("&&", tdlg.lbl_title.text())
+                            self.assertFalse(tdlg.grab().isNull())
+                        finally:
+                            tdlg.close()
+                            tdlg.deleteLater()
+
+                        with patch("areyoulowbattery.discovery_dialog.scan_unmapped_devices", return_value=[dev]), \
+                             patch("areyoulowbattery.udev_installer.are_udev_rules_installed", return_value=False):
+                            ddlg = DeviceDiscoveryDialog(profiles=[], on_profile_created=MagicMock())
+                            try:
+                                ddlg.show()
+                                self.app.processEvents()
+                                self.assertFalse(ddlg.grab().isNull())
+                            finally:
+                                ddlg.close()
+                                ddlg.deleteLater()
+
+                        udlg = UpdateDialog({"tag_name": "v0.7.0", "body": "## Notes\n- Item"}, parent=None)
+                        try:
+                            udlg.show()
+                            self.app.processEvents()
+                            self.assertFalse(udlg.grab().isNull())
+                        finally:
+                            udlg.close()
+                            udlg.deleteLater()
+        finally:
+            set_language(prev_lang)
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

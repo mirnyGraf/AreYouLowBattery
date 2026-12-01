@@ -8,6 +8,7 @@ from PySide6.QtGui import QCursor, QGuiApplication, QPainter, QColor, QPainterPa
 
 from areyoulowbattery.models import DeviceProfile, BatteryStatus
 from areyoulowbattery.i18n import tr
+from areyoulowbattery.themes import ThemePalette, get_active_theme, pick_battery_color
 from areyoulowbattery.vector_icons import (
     render_category_pixmap,
     render_search_icon,
@@ -24,32 +25,26 @@ def _pick_accent_color(
     is_connected: bool,
     is_wired: bool = False,
     requires_bluetooth: bool = False,
+    theme: Optional[ThemePalette] = None,
 ) -> str:
-    if requires_bluetooth:
-        return "#38bdf8"  # informational sky blue
-    if is_wired:
-        return "#38bdf8"  # continuous USB power
-    if not is_connected:
-        return "#64748b"  # muted slate
-    if is_charging:
-        return "#38bdf8"  # sky blue
-    if pct is None:
-        return "#38bdf8"
-    if pct <= 15:
-        return "#f87171"  # red
-    if pct <= 40:
-        return "#facc15"  # yellow
-    return "#4ade80"      # green
+    return pick_battery_color(
+        pct,
+        is_charging,
+        is_connected,
+        is_wired=is_wired,
+        requires_bluetooth=requires_bluetooth,
+        theme=theme,
+    )
 
 
 class RoundedBatteryBar(QWidget):
     """Custom antialiased pill-shaped progress bar for crisp rounded corners on all themes."""
 
-    def __init__(self, value: int, color_hex: str, parent=None):
+    def __init__(self, value: int, color_hex: str, bg_hex: str = "#0f172a", parent=None):
         super().__init__(parent)
         self._value = max(0, min(100, value))
         self._color = QColor(color_hex)
-        self._bg_color = QColor("#0f172a")
+        self._bg_color = QColor(bg_hex)
         self.setFixedHeight(8)
 
     def paintEvent(self, event):
@@ -80,12 +75,14 @@ class DeviceCard(QFrame):
         profile: DeviceProfile,
         status: BatteryStatus,
         on_action: Optional[Callable[[str, DeviceProfile], None]] = None,
+        theme: Optional[ThemePalette] = None,
         parent=None,
     ):
         super().__init__(parent)
         self.profile = profile
         self.status = status
         self._on_action = on_action
+        t = theme or get_active_theme()
         self.setObjectName("deviceCard")
         accent = _pick_accent_color(
             status.percentage,
@@ -93,18 +90,19 @@ class DeviceCard(QFrame):
             status.is_connected,
             is_wired=status.is_wired,
             requires_bluetooth=status.requires_bluetooth,
+            theme=t,
         )
 
         self.setStyleSheet(f"""
             QFrame#deviceCard {{
-                background-color: #1e293b;
-                border: 1px solid #334155;
+                background-color: {t.bg_card};
+                border: 1px solid {t.border};
                 border-radius: 10px;
             }}
             QLabel {{
                 background: transparent;
                 border: none;
-                color: #f8fafc;
+                color: {t.text_primary};
             }}
         """)
 
@@ -117,12 +115,12 @@ class DeviceCard(QFrame):
         top_row.setSpacing(8)
 
         icon_lbl = QLabel()
-        icon_lbl.setPixmap(render_category_pixmap(profile.category, size=20, color="#38bdf8"))
+        icon_lbl.setPixmap(render_category_pixmap(profile.category, size=20, color=t.accent))
         icon_lbl.setFixedSize(20, 20)
         top_row.addWidget(icon_lbl)
 
         name_lbl = QLabel()
-        name_lbl.setStyleSheet("font-size: 13px; font-weight: 600; color: #f1f5f9;")
+        name_lbl.setStyleSheet(f"font-size: 13px; font-weight: 600; color: {t.text_primary};")
         fm = QFontMetrics(name_lbl.font())
         elided_name = fm.elidedText(profile.name, Qt.TextElideMode.ElideRight, 175)
         name_lbl.setText(elided_name)
@@ -132,10 +130,10 @@ class DeviceCard(QFrame):
 
         if status.requires_bluetooth:
             pct_text = tr("popup.card.bt_required")
-            badge_style = "font-size: 11px; font-weight: 700; color: #38bdf8; background-color: #0f172a; padding: 2px 7px; border-radius: 4px;"
+            badge_style = f"font-size: 11px; font-weight: 700; color: {t.accent}; background-color: {t.bg_track}; padding: 2px 7px; border-radius: 4px;"
         elif status.is_wired:
             pct_text = tr("popup.card.wired_badge")
-            badge_style = "font-size: 11px; font-weight: 700; color: #38bdf8; background-color: #0f172a; padding: 2px 7px; border-radius: 4px;"
+            badge_style = f"font-size: 11px; font-weight: 700; color: {t.accent}; background-color: {t.bg_track}; padding: 2px 7px; border-radius: 4px;"
         elif not status.is_connected:
             pct_text = tr("popup.card.off")
             badge_style = f"font-size: 15px; font-weight: 700; color: {accent};"
@@ -155,10 +153,10 @@ class DeviceCard(QFrame):
 
         # Middle row: Pill-shaped progress bar (uniform across all cards)
         if status.requires_bluetooth:
-            bar = RoundedBatteryBar(0, "#38bdf8", self)
+            bar = RoundedBatteryBar(0, t.accent, t.bg_track, self)
             layout.addWidget(bar)
         elif status.is_wired:
-            bar = RoundedBatteryBar(100, accent, self)
+            bar = RoundedBatteryBar(100, accent, t.bg_track, self)
             layout.addWidget(bar)
         else:
             if not status.is_connected:
@@ -167,7 +165,7 @@ class DeviceCard(QFrame):
                 bar_val = max(0, min(100, status.percentage))
             else:
                 bar_val = 100 if status.is_charging else 0
-            bar = RoundedBatteryBar(bar_val, accent, self)
+            bar = RoundedBatteryBar(bar_val, accent, t.bg_track, self)
             layout.addWidget(bar)
 
         # Bottom row: Status text on left, Protocol/Mode on right
@@ -198,7 +196,7 @@ class DeviceCard(QFrame):
 
         state_lbl = QLabel(state_str)
         state_lbl.setWordWrap(True)
-        state_lbl.setStyleSheet("font-size: 11px; color: #94a3b8;")
+        state_lbl.setStyleSheet(f"font-size: 11px; color: {t.text_secondary};")
         bot_row.addWidget(state_lbl, 1)
 
         proto_map = {
@@ -225,7 +223,7 @@ class DeviceCard(QFrame):
 
         proto_lbl = QLabel(proto_badge)
         proto_lbl.setStyleSheet(
-            "font-size: 10px; color: #64748b; background-color: #0f172a; "
+            f"font-size: 10px; color: {t.text_secondary}; background-color: {t.bg_track}; "
             "padding: 2px 6px; border-radius: 4px;"
         )
         bot_row.addWidget(proto_lbl)
@@ -234,20 +232,20 @@ class DeviceCard(QFrame):
         self.btn_more.setObjectName("cardMoreBtn")
         self.btn_more.setToolTip(tr("popup.card.options_tooltip", name=profile.name))
         self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_more.setStyleSheet("""
-            QPushButton#cardMoreBtn {
+        self.btn_more.setStyleSheet(f"""
+            QPushButton#cardMoreBtn {{
                 background-color: transparent;
-                color: #64748b;
-                border: 1px solid #334155;
+                color: {t.text_secondary};
+                border: 1px solid {t.border};
                 border-radius: 4px;
                 padding: 1px 5px;
                 font-size: 10px;
                 font-weight: 700;
-            }
-            QPushButton#cardMoreBtn:hover {
-                background-color: #334155;
-                color: #f8fafc;
-            }
+            }}
+            QPushButton#cardMoreBtn:hover {{
+                background-color: {t.border};
+                color: {t.text_primary};
+            }}
         """)
         self.btn_more.clicked.connect(self._show_card_menu)
         bot_row.addWidget(self.btn_more)
@@ -264,25 +262,9 @@ class DeviceCard(QFrame):
     def _show_card_menu(self):
         if not self._on_action:
             return
+        from areyoulowbattery.themes import menu_stylesheet
         menu = QMenu(self)
-        menu.setStyleSheet("""
-            QMenu {
-                background-color: #0f172a;
-                border: 1px solid #334155;
-                border-radius: 8px;
-                padding: 4px;
-                color: #f8fafc;
-            }
-            QMenu::item {
-                padding: 6px 14px;
-                border-radius: 4px;
-                font-size: 12px;
-            }
-            QMenu::item:selected {
-                background-color: #0284c7;
-                color: #ffffff;
-            }
-        """)
+        menu.setStyleSheet(menu_stylesheet())
         act_proto = menu.addAction(tr("popup.card.action.change_protocol"))
         act_rename = menu.addAction(tr("popup.card.action.rename"))
         act_type = menu.addAction(tr("popup.card.action.change_type"))
@@ -341,26 +323,6 @@ class BatteryPopup(QWidget):
 
         self.container = QFrame(self)
         self.container.setObjectName("popupContainer")
-        self.container.setStyleSheet("""
-            QFrame#popupContainer {
-                background-color: #0f172a;
-                border: 1px solid #334155;
-                border-radius: 14px;
-            }
-            QPushButton#iconBtn {
-                background-color: #1e293b;
-                color: #cbd5e1;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                padding: 4px 8px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-            QPushButton#iconBtn:hover {
-                background-color: #334155;
-                color: #f8fafc;
-            }
-        """)
         outer_layout.addWidget(self.container)
 
         self.main_layout = QVBoxLayout(self.container)
@@ -371,13 +333,11 @@ class BatteryPopup(QWidget):
         header = QHBoxLayout()
         header.setSpacing(6)
 
-        title = QLabel("AreYouLowBattery")
-        title.setStyleSheet("font-size: 13px; font-weight: 700; color: #f8fafc; border: none;")
-        header.addWidget(title, 1)
+        self.title_lbl = QLabel("AreYouLowBattery")
+        header.addWidget(self.title_lbl, 1)
 
         self.find_btn = QPushButton()
         self.find_btn.setObjectName("iconBtn")
-        self.find_btn.setIcon(render_search_icon(16))
         self.find_btn.setIconSize(QSize(16, 16))
         self.find_btn.setToolTip(tr("popup.tooltip.find"))
         self.find_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -386,7 +346,6 @@ class BatteryPopup(QWidget):
 
         self.refresh_btn = QPushButton()
         self.refresh_btn.setObjectName("iconBtn")
-        self.refresh_btn.setIcon(render_refresh_icon(16))
         self.refresh_btn.setIconSize(QSize(16, 16))
         self.refresh_btn.setToolTip(tr("popup.tooltip.refresh"))
         self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -395,7 +354,6 @@ class BatteryPopup(QWidget):
 
         self.menu_btn = QPushButton()
         self.menu_btn.setObjectName("iconBtn")
-        self.menu_btn.setIcon(render_gear_icon(16))
         self.menu_btn.setIconSize(QSize(16, 16))
         self.menu_btn.setToolTip(tr("popup.tooltip.menu"))
         self.menu_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -404,7 +362,6 @@ class BatteryPopup(QWidget):
 
         self.close_btn = QPushButton()
         self.close_btn.setObjectName("iconBtn")
-        self.close_btn.setIcon(render_close_icon(16))
         self.close_btn.setIconSize(QSize(16, 16))
         self.close_btn.setToolTip(tr("popup.tooltip.close"))
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -423,9 +380,42 @@ class BatteryPopup(QWidget):
         # Footer
         self.footer_lbl = QLabel(tr("popup.footer.initial"))
         self.footer_lbl.setWordWrap(True)
-        self.footer_lbl.setStyleSheet("font-size: 10px; color: #64748b; border: none;")
         self.footer_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.main_layout.addWidget(self.footer_lbl)
+
+        self.apply_theme()
+
+    def apply_theme(self, theme: Optional[ThemePalette] = None):
+        t = theme or get_active_theme()
+        self._theme = t
+        self.container.setStyleSheet(f"""
+            QFrame#popupContainer {{
+                background-color: {t.bg_window};
+                border: 1px solid {t.border};
+                border-radius: 14px;
+            }}
+            QPushButton#iconBtn {{
+                background-color: {t.bg_card};
+                color: {t.text_secondary};
+                border: 1px solid {t.border};
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 12px;
+                font-weight: 600;
+            }}
+            QPushButton#iconBtn:hover {{
+                background-color: {t.border};
+                color: {t.text_primary};
+            }}
+        """)
+        self.title_lbl.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {t.text_primary}; border: none;")
+        self.footer_lbl.setStyleSheet(f"font-size: 10px; color: {t.text_secondary}; border: none;")
+        self.find_btn.setIcon(render_search_icon(16, color=t.text_secondary))
+        self.refresh_btn.setIcon(render_refresh_icon(16, color=t.text_secondary))
+        self.menu_btn.setIcon(render_gear_icon(16, color=t.text_secondary))
+        self.close_btn.setIcon(render_close_icon(16, color=t.text_secondary))
+        if self.isVisible():
+            self._rebuild_cards()
 
     def _handle_refresh(self):
         self.footer_lbl.setText(tr("popup.footer.refreshing"))
@@ -466,18 +456,19 @@ class BatteryPopup(QWidget):
             if w is not None:
                 w.deleteLater()
 
+        t = getattr(self, "_theme", None) or get_active_theme()
         if not self._devices:
             empty_box = QFrame(self.cards_container)
-            empty_box.setStyleSheet("""
-                background-color: #1e293b;
-                border: 1px solid #334155;
+            empty_box.setStyleSheet(f"""
+                background-color: {t.bg_card};
+                border: 1px solid {t.border};
                 border-radius: 10px;
                 padding: 16px;
             """)
             eb_layout = QVBoxLayout(empty_box)
             eb_layout.setSpacing(10)
             empty_lbl = QLabel(tr("popup.empty.title"))
-            empty_lbl.setStyleSheet("font-size: 12px; color: #94a3b8; border: none; padding: 4px 10px;")
+            empty_lbl.setStyleSheet(f"font-size: 12px; color: {t.text_secondary}; border: none; padding: 4px 10px;")
             empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty_lbl.setWordWrap(True)
             eb_layout.addWidget(empty_lbl)
@@ -486,8 +477,8 @@ class BatteryPopup(QWidget):
             find_btn.setObjectName("iconBtn")
             find_btn.setIcon(render_search_icon(14, color="#ffffff"))
             find_btn.setIconSize(QSize(14, 14))
-            find_btn.setStyleSheet("""
-                background-color: #0284c7;
+            find_btn.setStyleSheet(f"""
+                background-color: {t.accent};
                 color: #ffffff;
                 font-weight: 600;
                 padding: 6px 12px;
@@ -513,7 +504,7 @@ class BatteryPopup(QWidget):
             sorted_devs = sorted(self._devices, key=_sort_key)
             for prof, stat in sorted_devs:
                 self.cards_layout.addWidget(
-                    DeviceCard(prof, stat, on_action=self._on_device_action, parent=self.cards_container)
+                    DeviceCard(prof, stat, on_action=self._on_device_action, theme=t, parent=self.cards_container)
                 )
 
         self.footer_lbl.setText(tr("popup.footer.options"))
