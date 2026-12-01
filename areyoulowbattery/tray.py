@@ -30,18 +30,11 @@ CACHE_DIR = _get_cache_dir()
 CACHE_FILE = os.path.join(CACHE_DIR, f"areyoulowbattery_status_{os.getuid() if hasattr(os, 'getuid') else 'user'}.json")
 
 
+from areyoulowbattery.themes import dialog_stylesheet, get_active_theme, menu_stylesheet, pick_battery_color
+
+
 def _pick_color(pct: Optional[int], is_charging: bool, is_connected: bool) -> str:
-    if not is_connected:
-        return "#94a3b8"  # slate gray
-    if is_charging:
-        return "#38bdf8"  # sky blue while charging
-    if pct is None:
-        return "#38bdf8"
-    if pct <= 20:
-        return "#f87171"  # red
-    if pct <= 50:
-        return "#facc15"  # yellow
-    return "#4ade80"      # green
+    return pick_battery_color(pct, is_charging, is_connected)
 
 
 def _draw_vector_lightning(painter, size: float, fill_color) -> None:
@@ -86,18 +79,19 @@ def _render_tray_icon(
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
 
+    t = get_active_theme()
     if requires_bluetooth:
-        color = QColor("#38bdf8")
+        color = QColor(t.accent)
         label = "BT"
         font_size = 18
         span_pct = 0
     elif is_wired:
-        color = QColor("#38bdf8")
+        color = QColor(t.accent)
         label = "🔌"
         font_size = 20
         span_pct = 100
     else:
-        color = QColor(_pick_color(pct, is_charging, is_connected))
+        color = QColor(pick_battery_color(pct, is_charging, is_connected, theme=t))
         span_pct = pct if (is_connected and pct is not None) else (100 if is_charging else 0)
         if not is_connected:
             label = "OFF"
@@ -112,11 +106,13 @@ def _render_tray_icon(
             label = str(pct)
             font_size = 19 if pct == 100 else 22
 
-    # Draw subtle rounded ring / progress arc around the icon
-    pen = QPen(QColor("#334155"), 5)
+    # Draw filled inner disc so light/custom themes stay legible on dark or light panels
+    pen = QPen(QColor(t.border), 5)
     painter.setPen(pen)
+    painter.setBrush(QColor(t.bg_window))
     rect = QRectF(4, 4, size - 8, size - 8)
     painter.drawEllipse(rect)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
 
     if span_pct > 0:
         arc_pen = QPen(color, 5)
@@ -126,11 +122,11 @@ def _render_tray_icon(
         painter.drawArc(rect, 90 * 16, int(-360 * 16 * (span_pct / 100.0)))
 
     if label == "⚡":
-        _draw_vector_lightning(painter, size, QColor("#f8fafc"))
+        _draw_vector_lightning(painter, size, QColor(t.text_primary))
     else:
         font = QFont("Sans Serif", font_size, QFont.Weight.Bold)
         painter.setFont(font)
-        painter.setPen(QColor("#f8fafc"))
+        painter.setPen(QColor(t.text_primary))
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
 
     painter.end()
@@ -157,17 +153,20 @@ def _render_multi_tray_icon(devices: List[Tuple[DeviceProfile, BatteryStatus]]):
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
 
+    t = get_active_theme()
     rect = QRectF(4, 4, size - 8, size - 8)
-    bg_pen = QPen(QColor("#334155"), 5)
+    bg_pen = QPen(QColor(t.border), 5)
     painter.setPen(bg_pen)
+    painter.setBrush(QColor(t.bg_window))
     painter.drawEllipse(rect)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
 
     n = len(devices)
     gap_deg = 18 if n <= 3 else 12
     seg_span_deg = (360.0 / n) - gap_deg
 
     for idx, (_, stat) in enumerate(devices):
-        c = QColor(_pick_color(stat.percentage, stat.is_charging, stat.is_connected))
+        c = QColor(pick_battery_color(stat.percentage, stat.is_charging, stat.is_connected, theme=t))
         arc_pen = QPen(c, 5)
         arc_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(arc_pen)
@@ -177,19 +176,19 @@ def _render_multi_tray_icon(devices: List[Tuple[DeviceProfile, BatteryStatus]]):
     any_charging = any(s.is_charging for _, s in devices)
     known_pcts = [s.percentage for _, s in devices if s.percentage is not None]
     min_pct = min(known_pcts) if known_pcts else 100
-    center_color = QColor(_pick_color(min_pct, any_charging, True))
+    center_color = QColor(pick_battery_color(min_pct, any_charging, True, theme=t))
 
     if any_charging:
         _draw_vector_lightning(painter, size, center_color)
     else:
         # Draw a crisp vector battery icon in the center
-        batt_pen = QPen(QColor("#f8fafc"), 3)
+        batt_pen = QPen(QColor(t.text_primary), 3)
         painter.setPen(batt_pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         body = QRectF(19, 23, 23, 18)
         painter.drawRoundedRect(body, 3, 3)
         # Positive terminal nub on the right
-        painter.fillRect(QRectF(43, 27, 3.5, 10), QColor("#f8fafc"))
+        painter.fillRect(QRectF(43, 27, 3.5, 10), QColor(t.text_primary))
         # Inner charge fill
         fill_w = max(3.0, 17.0 * (min_pct / 100.0))
         painter.fillRect(QRectF(22, 26, fill_w, 12), center_color)
@@ -304,34 +303,7 @@ def run_tray(auto_show: bool = False):
     tray.setToolTip(tr("tray.tooltip.reading"))
 
     menu = QMenu()
-    menu.setStyleSheet("""
-        QMenu {
-            background-color: #0f172a;
-            border: 1px solid #334155;
-            border-radius: 8px;
-            padding: 6px;
-            color: #f8fafc;
-        }
-        QMenu::item {
-            background-color: transparent;
-            padding: 6px 14px;
-            border-radius: 4px;
-            color: #cbd5e1;
-            font-size: 12px;
-        }
-        QMenu::item:selected {
-            background-color: #1e293b;
-            color: #38bdf8;
-        }
-        QMenu::item:disabled {
-            color: #94a3b8;
-        }
-        QMenu::separator {
-            height: 1px;
-            background-color: #334155;
-            margin: 4px 6px;
-        }
-    """)
+    menu.setStyleSheet(menu_stylesheet())
     language_menus = []
 
     def apply_language(code: str):
@@ -365,6 +337,7 @@ def run_tray(auto_show: bool = False):
     game_mode_status, pause_action = add_game_mode_actions(menu)
     menu.addSeparator()
     register_language_menu(menu)
+    appearance_action = menu.addAction(tr("tray.menu.appearance"))
     menu.addSeparator()
 
     autostart_action = menu.addAction(tr("tray.menu.autostart"))
@@ -473,6 +446,7 @@ def run_tray(auto_show: bool = False):
     dashboard_settings_menu.addAction(pause_action)
     dashboard_settings_menu.addSeparator()
     register_language_menu(dashboard_settings_menu)
+    dashboard_settings_menu.addAction(appearance_action)
     dashboard_settings_menu.addSeparator()
 
     if sys.platform.startswith("linux"):
@@ -504,6 +478,7 @@ def run_tray(auto_show: bool = False):
         autostart_action.setText(tr("tray.menu.autostart"))
         diag_action.setText(tr("tray.menu.diagnostics"))
         update_action.setText(tr("tray.menu.updates"))
+        appearance_action.setText(tr("tray.menu.appearance"))
         uninstall_action.setText(tr("tray.menu.uninstall"))
         quit_action.setText(tr("tray.menu.quit"))
         if sys.platform.startswith("linux"):
@@ -531,6 +506,31 @@ def run_tray(auto_show: bool = False):
 
     current_supported_devices: List[Tuple[DeviceProfile, BatteryStatus]] = []
 
+    def _themed_input_item(title: str, label: str, items: list, current: int = 0):
+        dlg = QInputDialog()
+        dlg.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        dlg.setWindowIcon(get_app_icon())
+        dlg.setWindowTitle(title)
+        dlg.setLabelText(label)
+        dlg.setComboBoxItems(items)
+        dlg.setComboBoxEditable(False)
+        if 0 <= current < len(items):
+            dlg.setTextValue(items[current])
+        dlg.setStyleSheet(dialog_stylesheet())
+        ok = dlg.exec() == QDialog.DialogCode.Accepted
+        return dlg.textValue(), ok
+
+    def _themed_input_text(title: str, label: str, text: str = ""):
+        dlg = QInputDialog()
+        dlg.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        dlg.setWindowIcon(get_app_icon())
+        dlg.setWindowTitle(title)
+        dlg.setLabelText(label)
+        dlg.setTextValue(text)
+        dlg.setStyleSheet(dialog_stylesheet())
+        ok = dlg.exec() == QDialog.DialogCode.Accepted
+        return dlg.textValue(), ok
+
     def prompt_rename(target_prof: Optional[DeviceProfile] = None):
         if not current_supported_devices and not target_prof:
             return
@@ -540,21 +540,18 @@ def run_tray(auto_show: bool = False):
             dev_name = current_supported_devices[0][0].name
         else:
             dev_names = [f"{p.icon} {p.name}" for p, _ in current_supported_devices]
-            choice, ok = QInputDialog.getItem(
-                None,
+            choice, ok = _themed_input_item(
                 tr("tray.dialog.rename.title"),
                 tr("tray.dialog.rename.select_prompt"),
                 dev_names,
                 0,
-                False,
             )
             if not ok or not choice:
                 return
             idx = dev_names.index(choice)
             dev_name = current_supported_devices[idx][0].name
 
-        new_name, ok = QInputDialog.getText(
-            None,
+        new_name, ok = _themed_input_text(
             tr("tray.dialog.rename.title"),
             tr("tray.dialog.rename.new_name", name=dev_name),
             text=dev_name,
@@ -577,13 +574,8 @@ def run_tray(auto_show: bool = False):
             dev_dialog.setWindowTitle(tr("tray.dialog.select_device.title"))
             dev_dialog.setWindowIcon(get_app_icon())
             dev_dialog.setFixedWidth(350)
-            dev_dialog.setStyleSheet("""
-                QDialog { background-color: #0f172a; color: #f8fafc; }
-                QLabel { color: #f8fafc; font-size: 12px; }
-                QComboBox { background-color: #1e293b; border: 1px solid #475569; border-radius: 6px; color: #f8fafc; padding: 6px; font-size: 12px; }
-                QComboBox QAbstractItemView { background-color: #1e293b; color: #f8fafc; selection-background-color: #334155; }
-                QPushButton#okBtn { background-color: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-weight: 600; font-size: 12px; }
-                QPushButton#cancelBtn { background-color: #1e293b; color: #94a3b8; border: 1px solid #334155; border-radius: 6px; padding: 6px 14px; font-size: 12px; }
+            dev_dialog.setStyleSheet(dialog_stylesheet() + f"""
+                QPushButton#okBtn {{ background-color: {get_active_theme().accent}; color: #fff; border: none; }}
             """)
             d_lay = QVBoxLayout(dev_dialog)
             d_lay.setContentsMargins(16, 16, 16, 16)
@@ -614,57 +606,8 @@ def run_tray(auto_show: bool = False):
         type_dialog.setWindowTitle(tr("tray.dialog.change_type.title"))
         type_dialog.setWindowIcon(get_app_icon())
         type_dialog.setFixedWidth(360)
-        type_dialog.setStyleSheet("""
-            QDialog {
-                background-color: #0f172a;
-                color: #f8fafc;
-            }
-            QLabel {
-                color: #f8fafc;
-                font-size: 12px;
-            }
-            QComboBox {
-                background-color: #1e293b;
-                border: 1px solid #475569;
-                border-radius: 6px;
-                color: #f8fafc;
-                padding: 6px 8px;
-                font-size: 12px;
-            }
-            QComboBox:focus {
-                border: 1px solid #38bdf8;
-            }
-            QComboBox QAbstractItemView {
-                background-color: #1e293b;
-                color: #f8fafc;
-                selection-background-color: #334155;
-                border: 1px solid #475569;
-            }
-            QPushButton#saveBtn {
-                background-color: #0284c7;
-                color: #ffffff;
-                border: none;
-                border-radius: 6px;
-                padding: 6px 16px;
-                font-weight: 600;
-                font-size: 12px;
-            }
-            QPushButton#saveBtn:hover {
-                background-color: #0369a1;
-            }
-            QPushButton#cancelBtn {
-                background-color: #1e293b;
-                color: #94a3b8;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                padding: 6px 16px;
-                font-weight: 600;
-                font-size: 12px;
-            }
-            QPushButton#cancelBtn:hover {
-                background-color: #334155;
-                color: #f8fafc;
-            }
+        type_dialog.setStyleSheet(dialog_stylesheet() + f"""
+            QPushButton#saveBtn {{ background-color: {get_active_theme().accent}; color: #ffffff; border: none; }}
         """)
 
         t_lay = QVBoxLayout(type_dialog)
@@ -721,13 +664,11 @@ def run_tray(auto_show: bool = False):
             prof = current_supported_devices[0][0]
         else:
             dev_names = [f"{p.icon} {p.name}" for p, _ in current_supported_devices]
-            choice, ok = QInputDialog.getItem(
-                None,
+            choice, ok = _themed_input_item(
                 tr("tray.dialog.change_protocol.title"),
                 tr("tray.dialog.change_protocol.select_device"),
                 dev_names,
                 0,
-                False,
             )
             if not ok or not choice:
                 return
@@ -757,13 +698,11 @@ def run_tray(auto_show: bool = False):
                 current_idx = i
                 break
 
-        choice, ok = QInputDialog.getItem(
-            None,
+        choice, ok = _themed_input_item(
             tr("tray.dialog.change_protocol.title"),
             tr("tray.dialog.change_protocol.prompt", name=prof.name),
             labels,
             current_idx,
-            False,
         )
         if ok and choice:
             for lbl, proto_id, cfg in modes:
@@ -928,6 +867,35 @@ def run_tray(auto_show: bool = False):
             QTimer.singleShot(100, popup.show_centered_or_tray)
 
     find_action.triggered.connect(handle_open_discovery)
+
+    def handle_open_appearance():
+        from areyoulowbattery.theme_dialog import ThemeDialog
+
+        was_visible = popup.isVisible()
+        if was_visible:
+            popup.hide()
+            QApplication.processEvents()
+
+        def _on_theme_changed():
+            nonlocal last_ui_sig
+            popup.apply_theme()
+            css = menu_stylesheet()
+            menu.setStyleSheet(css)
+            dashboard_settings_menu.setStyleSheet(css)
+            last_ui_sig = object()
+            if current_supported_devices:
+                on_updated(current_supported_devices, is_fullscreen_or_game_running())
+            else:
+                tray.setIcon(_render_tray_icon(None, False, False))
+
+        dlg = ThemeDialog(on_theme_changed=_on_theme_changed, parent=None)
+        dlg.raise_()
+        dlg.activateWindow()
+        dlg.exec()
+        if was_visible:
+            QTimer.singleShot(100, popup.show_centered_or_tray)
+
+    appearance_action.triggered.connect(handle_open_appearance)
 
     def handle_device_action(action: str, prof: DeviceProfile):
         was_visible = popup.isVisible()

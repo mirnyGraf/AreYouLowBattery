@@ -319,62 +319,65 @@ class UpdateDialog(QDialog):
         self.asset = find_matching_asset(release_info)
         self.download_worker: Optional[DownloadWorker] = None
 
+        from areyoulowbattery.themes import get_active_theme
+        t = get_active_theme()
+
         self.setWindowTitle(tr("updater.dialog.title"))
         self.setFixedWidth(500)
-        self.setStyleSheet("""
-            QDialog {
-                background-color: #0f172a;
-                color: #f8fafc;
-            }
-            QLabel {
-                color: #f8fafc;
-            }
-            QTextBrowser {
-                background-color: #1e293b;
-                border: 1px solid #334155;
+        self.setStyleSheet(f"""
+            QDialog {{
+                background-color: {t.bg_window};
+                color: {t.text_primary};
+            }}
+            QLabel {{
+                color: {t.text_primary};
+            }}
+            QTextBrowser {{
+                background-color: {t.bg_card};
+                border: 1px solid {t.border};
                 border-radius: 8px;
-                color: #cbd5e1;
+                color: {t.text_primary};
                 padding: 10px;
                 font-size: 12px;
-            }
-            QPushButton {
-                background-color: #1e293b;
-                color: #f8fafc;
-                border: 1px solid #334155;
+            }}
+            QPushButton {{
+                background-color: {t.bg_card};
+                color: {t.text_primary};
+                border: 1px solid {t.border};
                 border-radius: 6px;
                 padding: 7px 16px;
                 font-weight: 600;
                 font-size: 12px;
-            }
-            QPushButton:hover {
-                background-color: #334155;
-            }
-            QPushButton#primaryBtn {
-                background-color: #0284c7;
+            }}
+            QPushButton:hover {{
+                border-color: {t.accent};
+            }}
+            QPushButton#primaryBtn {{
+                background-color: {t.accent};
                 border: none;
                 color: #ffffff;
-            }
-            QPushButton#primaryBtn:hover {
-                background-color: #0369a1;
-            }
-            QPushButton#primaryBtn:disabled {
-                background-color: #334155;
-                color: #64748b;
-            }
-            QProgressBar {
-                background-color: #1e293b;
-                border: 1px solid #334155;
+            }}
+            QPushButton#primaryBtn:hover {{
+                background-color: {t.accent};
+            }}
+            QPushButton#primaryBtn:disabled {{
+                background-color: {t.border};
+                color: {t.muted};
+            }}
+            QProgressBar {{
+                background-color: {t.bg_card};
+                border: 1px solid {t.border};
                 border-radius: 6px;
                 text-align: center;
-                color: #ffffff;
+                color: {t.text_primary};
                 font-weight: 600;
                 font-size: 11px;
                 height: 18px;
-            }
-            QProgressBar::chunk {
-                background-color: #38bdf8;
+            }}
+            QProgressBar::chunk {{
+                background-color: {t.accent};
                 border-radius: 5px;
-            }
+            }}
         """)
 
         layout = QVBoxLayout(self)
@@ -389,9 +392,9 @@ class UpdateDialog(QDialog):
 
         title_layout = QVBoxLayout()
         title_lbl = QLabel(tr("updater.dialog.heading"))
-        title_lbl.setStyleSheet("font-size: 15px; color: #38bdf8;")
+        title_lbl.setStyleSheet(f"font-size: 15px; color: {t.accent};")
         version_lbl = QLabel(tr("updater.dialog.version", current=__version__, latest=self.tag_name))
-        version_lbl.setStyleSheet("font-size: 12px; color: #94a3b8;")
+        version_lbl.setStyleSheet(f"font-size: 12px; color: {t.text_secondary};")
         title_layout.addWidget(title_lbl)
         title_layout.addWidget(version_lbl)
         header_layout.addLayout(title_layout, 1)
@@ -400,7 +403,7 @@ class UpdateDialog(QDialog):
 
         # Release Notes Label & View
         notes_label = QLabel(tr("updater.dialog.notes_label"))
-        notes_label.setStyleSheet("font-size: 12px; font-weight: bold; color: #cbd5e1;")
+        notes_label.setStyleSheet(f"font-size: 12px; font-weight: bold; color: {t.text_primary};")
         layout.addWidget(notes_label)
 
         self.notes_browser = QTextBrowser()
@@ -417,7 +420,7 @@ class UpdateDialog(QDialog):
         layout.addWidget(self.progress_bar)
 
         self.status_lbl = QLabel("")
-        self.status_lbl.setStyleSheet("font-size: 11px; color: #94a3b8;")
+        self.status_lbl.setStyleSheet(f"font-size: 11px; color: {t.text_secondary};")
         self.status_lbl.setVisible(False)
         layout.addWidget(self.status_lbl)
 

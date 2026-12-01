@@ -27,61 +27,63 @@ class DeviceConfigCard(QFrame):
         self.dev = dev
         self.on_saved_callback = on_saved_callback
 
+        from areyoulowbattery.themes import get_active_theme
+        t = get_active_theme()
         self.setObjectName("configCard")
-        self.setStyleSheet("""
-            QFrame#configCard {
-                background-color: #1e293b;
-                border: 1px solid #334155;
+        self.setStyleSheet(f"""
+            QFrame#configCard {{
+                background-color: {t.bg_card};
+                border: 1px solid {t.border};
                 border-radius: 10px;
                 padding: 12px;
-            }
-            QLabel {
-                color: #f8fafc;
+            }}
+            QLabel {{
+                color: {t.text_primary};
                 background: transparent;
                 border: none;
-            }
-            QLineEdit, QComboBox {
-                background-color: #0f172a;
-                border: 1px solid #475569;
+            }}
+            QLineEdit, QComboBox {{
+                background-color: {t.bg_window};
+                border: 1px solid {t.border};
                 border-radius: 6px;
-                color: #f8fafc;
+                color: {t.text_primary};
                 padding: 6px 8px;
                 font-size: 11px;
-            }
-            QLineEdit:focus, QComboBox:focus {
-                border: 1px solid #38bdf8;
-            }
-            QComboBox QAbstractItemView {
-                background-color: #0f172a;
-                color: #f8fafc;
-                selection-background-color: #334155;
-                border: 1px solid #475569;
-            }
-            QPushButton#actionBtn {
-                background-color: #0284c7;
+            }}
+            QLineEdit:focus, QComboBox:focus {{
+                border: 1px solid {t.accent};
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: {t.bg_window};
+                color: {t.text_primary};
+                selection-background-color: {t.accent};
+                selection-color: #ffffff;
+                border: 1px solid {t.border};
+            }}
+            QPushButton#actionBtn {{
+                background-color: {t.accent};
                 color: #ffffff;
                 border: none;
                 border-radius: 6px;
                 padding: 6px 14px;
                 font-weight: 600;
                 font-size: 12px;
-            }
-            QPushButton#actionBtn:hover {
-                background-color: #0369a1;
-            }
-            QPushButton#testBtn {
-                background-color: #334155;
-                color: #cbd5e1;
-                border: 1px solid #475569;
+            }}
+            QPushButton#actionBtn:hover {{
+                background-color: {t.accent};
+            }}
+            QPushButton#testBtn {{
+                background-color: {t.bg_track};
+                color: {t.text_primary};
+                border: 1px solid {t.border};
                 border-radius: 6px;
                 padding: 6px 12px;
                 font-size: 11px;
                 font-weight: 500;
-            }
-            QPushButton#testBtn:hover {
-                background-color: #475569;
-                color: #ffffff;
-            }
+            }}
+            QPushButton#testBtn:hover {{
+                border-color: {t.accent};
+            }}
         """)
 
         layout = QVBoxLayout(self)
@@ -103,19 +105,19 @@ class DeviceConfigCard(QFrame):
             )
 
         icon_lbl = QLabel()
-        icon_lbl.setPixmap(render_category_pixmap(dev.suggested_category, size=18, color="#38bdf8"))
+        icon_lbl.setPixmap(render_category_pixmap(dev.suggested_category, size=18, color=t.accent))
         icon_lbl.setFixedSize(18, 18)
         header.addWidget(icon_lbl)
 
         title_lbl = QLabel(clean_name)
-        title_lbl.setStyleSheet("font-size: 13px; font-weight: 700; color: #f8fafc;")
+        title_lbl.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {t.text_primary};")
         title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         header.addWidget(title_lbl, 1)
 
         id_badge = QLabel(f"0x{dev.vendor_id:04x}:0x{dev.product_id:04x}")
         id_badge.setStyleSheet(
-            "font-size: 11px; color: #94a3b8; background-color: #0f172a; "
-            "padding: 3px 8px; border-radius: 4px; border: 1px solid #334155;"
+            f"font-size: 11px; color: {t.text_secondary}; background-color: {t.bg_track}; "
+            f"padding: 3px 8px; border-radius: 4px; border: 1px solid {t.border};"
         )
         header.addWidget(id_badge)
         layout.addLayout(header)
@@ -129,7 +131,7 @@ class DeviceConfigCard(QFrame):
         name_row.setSpacing(8)
         lbl_name = QLabel(tr("discovery.field.name"))
         lbl_name.setFixedWidth(65)
-        lbl_name.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        lbl_name.setStyleSheet(f"color: {t.text_secondary}; font-size: 12px;")
         self.txt_name = QLineEdit(clean_name)
         name_row.addWidget(lbl_name)
         name_row.addWidget(self.txt_name, 1)
@@ -140,7 +142,7 @@ class DeviceConfigCard(QFrame):
         cat_row.setSpacing(8)
         lbl_cat = QLabel(tr("discovery.field.category"))
         lbl_cat.setFixedWidth(65)
-        lbl_cat.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        lbl_cat.setStyleSheet(f"color: {t.text_secondary}; font-size: 12px;")
         self.cmb_cat = QComboBox()
         self.cmb_cat.setIconSize(QSize(16, 16))
         cats = [
@@ -152,12 +154,12 @@ class DeviceConfigCard(QFrame):
         ]
         default_cat_idx = 0
         for idx, (label, cat_enum, ico) in enumerate(cats):
-            self.cmb_cat.addItem(render_category_icon(cat_enum, size=16, color="#38bdf8"), label, (cat_enum, ico))
+            self.cmb_cat.addItem(render_category_icon(cat_enum, size=16, color=t.accent), label, (cat_enum, ico))
             if cat_enum == dev.suggested_category:
                 default_cat_idx = idx
         self.cmb_cat.setCurrentIndex(default_cat_idx)
         self.cmb_cat.currentIndexChanged.connect(
-            lambda: icon_lbl.setPixmap(render_category_pixmap(self.cmb_cat.currentData()[0], size=18, color="#38bdf8"))
+            lambda: icon_lbl.setPixmap(render_category_pixmap(self.cmb_cat.currentData()[0], size=18, color=t.accent))
         )
         cat_row.addWidget(lbl_cat)
         cat_row.addWidget(self.cmb_cat, 1)
@@ -168,7 +170,7 @@ class DeviceConfigCard(QFrame):
         mode_row.setSpacing(8)
         lbl_mode = QLabel(tr("discovery.field.protocol"))
         lbl_mode.setFixedWidth(65)
-        lbl_mode.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        lbl_mode.setStyleSheet(f"color: {t.text_secondary}; font-size: 12px;")
         self.cmb_mode = QComboBox()
         self.cmb_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.cmb_mode.setMinimumContentsLength(18)
@@ -367,41 +369,29 @@ class DeviceDiscoveryDialog(QDialog):
         self.setObjectName("areyoulowbattery")
         self.setWindowIcon(get_app_icon())
         self.setFixedSize(620, 540)
-        self.setStyleSheet("""
-            QDialog {
-                background-color: #0f172a;
-                color: #f8fafc;
-            }
-            QScrollArea {
+        from areyoulowbattery.themes import get_active_theme
+        t = get_active_theme()
+        self.setStyleSheet(f"""
+            QDialog {{
+                background-color: {t.bg_window};
+                color: {t.text_primary};
+            }}
+            QScrollArea {{
                 background-color: transparent;
                 border: none;
-            }
-            QPushButton#rescanBtn {
-                background-color: #1e293b;
-                color: #cbd5e1;
-                border: 1px solid #334155;
+            }}
+            QPushButton#rescanBtn, QPushButton#closeBtn {{
+                background-color: {t.bg_card};
+                color: {t.text_primary};
+                border: 1px solid {t.border};
                 border-radius: 6px;
                 padding: 6px 14px;
                 font-size: 12px;
                 font-weight: 600;
-            }
-            QPushButton#rescanBtn:hover {
-                background-color: #334155;
-                color: #f8fafc;
-            }
-            QPushButton#closeBtn {
-                background-color: #1e293b;
-                color: #94a3b8;
-                border: 1px solid #334155;
-                border-radius: 6px;
-                padding: 6px 16px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-            QPushButton#closeBtn:hover {
-                background-color: #334155;
-                color: #f8fafc;
-            }
+            }}
+            QPushButton#rescanBtn:hover, QPushButton#closeBtn:hover {{
+                border-color: {t.accent};
+            }}
         """)
 
         layout = QVBoxLayout(self)
@@ -415,9 +405,9 @@ class DeviceDiscoveryDialog(QDialog):
         header_text = QVBoxLayout()
         header_text.setSpacing(2)
         title = QLabel(tr("discovery.header.title"))
-        title.setStyleSheet("font-size: 16px; font-weight: 700; color: #f8fafc;")
+        title.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {t.text_primary};")
         subtitle = QLabel(tr("discovery.header.subtitle"))
-        subtitle.setStyleSheet("font-size: 11px; color: #94a3b8;")
+        subtitle.setStyleSheet(f"font-size: 11px; color: {t.text_secondary};")
         header_text.addWidget(title)
         header_text.addWidget(subtitle)
         header.addLayout(header_text, 1)
@@ -494,16 +484,18 @@ class DeviceDiscoveryDialog(QDialog):
     def _init_udev_banner(self, layout: QVBoxLayout):
         from areyoulowbattery.udev_installer import are_udev_rules_installed, install_udev_rules
 
+        from areyoulowbattery.themes import get_active_theme
+        t = get_active_theme()
         is_installed = are_udev_rules_installed()
         banner = QFrame()
         banner.setObjectName("udevBanner")
-        banner.setStyleSheet("""
-            QFrame#udevBanner {
-                background-color: #1e293b;
-                border: 1px solid #334155;
+        banner.setStyleSheet(f"""
+            QFrame#udevBanner {{
+                background-color: {t.bg_card};
+                border: 1px solid {t.border};
                 border-radius: 8px;
                 padding: 6px 12px;
-            }
+            }}
         """)
         b_layout = QHBoxLayout(banner)
         b_layout.setContentsMargins(8, 6, 8, 6)
@@ -519,12 +511,13 @@ class DeviceDiscoveryDialog(QDialog):
             tr("discovery.udev.title") if not is_installed else tr("discovery.udev.title_active")
         )
         msg_title.setStyleSheet(
-            "font-size: 12px; font-weight: 600; color: #f8fafc;" if not is_installed else "font-size: 12px; font-weight: 600; color: #4ade80;"
+            f"font-size: 12px; font-weight: 600; color: {t.text_primary};" if not is_installed else f"font-size: 12px; font-weight: 600; color: {t.bar_high};"
         )
         msg_desc = QLabel(
             tr("discovery.udev.desc") if not is_installed else tr("discovery.udev.desc_active")
         )
-        msg_desc.setStyleSheet("font-size: 11px; color: #94a3b8;")
+        msg_desc.setWordWrap(True)
+        msg_desc.setStyleSheet(f"font-size: 11px; color: {t.text_secondary};")
         msg_layout.addWidget(msg_title)
         msg_layout.addWidget(msg_desc)
         b_layout.addLayout(msg_layout, 1)
@@ -533,25 +526,25 @@ class DeviceDiscoveryDialog(QDialog):
             tr("discovery.udev.btn_install") if not is_installed else tr("discovery.udev.btn_update")
         )
         btn_install.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_install.setStyleSheet("""
-            QPushButton {
-                background-color: #0284c7;
+        btn_install.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {t.accent};
                 color: #ffffff;
                 border: none;
                 border-radius: 6px;
                 padding: 5px 12px;
                 font-size: 11px;
                 font-weight: 600;
-            }
-            QPushButton:hover {
-                background-color: #0369a1;
-            }
+            }}
+            QPushButton:hover {{
+                background-color: {t.accent};
+            }}
         """)
 
         def _handle_install():
             if install_udev_rules(self):
                 msg_title.setText(tr("discovery.udev.title_active"))
-                msg_title.setStyleSheet("font-size: 12px; font-weight: 600; color: #4ade80;")
+                msg_title.setStyleSheet(f"font-size: 12px; font-weight: 600; color: {t.bar_high};")
                 msg_desc.setText(tr("discovery.udev.desc_updated"))
                 btn_install.setText(tr("discovery.udev.btn_update"))
                 self._run_scan()
@@ -569,10 +562,13 @@ class DeviceDiscoveryDialog(QDialog):
 
         unmapped = scan_unmapped_devices(self.profiles)
         if not unmapped:
+            from areyoulowbattery.themes import get_active_theme
+            t = get_active_theme()
             empty_lbl = QLabel(tr("discovery.empty.scan"))
+            empty_lbl.setWordWrap(True)
             empty_lbl.setStyleSheet(
-                "font-size: 12px; color: #94a3b8; background-color: #1e293b; "
-                "border: 1px solid #334155; border-radius: 10px; padding: 24px;"
+                f"font-size: 12px; color: {t.text_secondary}; background-color: {t.bg_card}; "
+                f"border: 1px solid {t.border}; border-radius: 10px; padding: 24px;"
             )
             empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.cards_layout.addWidget(empty_lbl)
