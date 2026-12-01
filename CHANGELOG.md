@@ -4,6 +4,21 @@ All notable changes to **AreYouLowBattery** from release to release are document
 
 ---
 
+## [v0.6.3] — 2026-11-30 — Sleep-Guard Timer Fix, Debian `.deb` Package & AUR Recipe
+
+### 🐛 Bug Fixes (PR #35)
+- **Sleep-Guard Offline Timer Reset (`areyoulowbattery/engine.py`)**:
+  - Fixed a bug where returning cached offline results (`force=False`) overwrote `self._offline_devices[name]` with a fresh `time.time()` every 10s, preventing the 300s Sleep Guard from ever expiring until the user manually clicked the tray icon (`force=True`).
+  - Preserves the full 300s battery-saving RF cooldown while ensuring devices wake automatically in the tray once the cooldown expires (`116/116` tests passing).
+
+### 📦 Linux Packaging & Distribution (PR #36)
+- **Native `.deb` Package (`packaging/linux/build_deb.sh`, `.github/workflows/release.yml`)**:
+  - Releases now automatically build and attach `areyoulowbattery_<version>_amd64.deb` (installing `/opt/areyoulowbattery`, `/usr/bin/areyoulowbattery`, `udev` rules in `/usr/lib/udev/rules.d/`, `systemd --user` service, desktop entry, and `udevadm` post-install hooks).
+- **AUR Recipe (`packaging/aur/PKGBUILD`, `areyoulowbattery.install`)**:
+  - Added `areyoulowbattery-bin` PKGBUILD for Arch Linux, CachyOS, EndeavourOS, and Manjaro, plus updated installation instructions in `README.md`.
+
+---
+
 ## [v0.6.2] — 2026-11-25 — Vector Charging Tray Icon, Atomic Linux Updater & Python 3.10+ CI
 
 ### 🐛 Bug Fixes & Linux UX (PR #33)
