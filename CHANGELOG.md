@@ -4,6 +4,28 @@ All notable changes to **AreYouLowBattery** from release to release are document
 
 ---
 
+## [v0.7.0] — 2026-12-01 — Theme Selector, Custom Color Customizer, Vice Neon & Markdown Updater
+
+### 🎨 Theme Engine & Color Customizer (PR #38, #16)
+- **Built-in Theme Presets & Custom Palette (`areyoulowbattery/themes.py`)**:
+  - Added **Midnight Dark**, **Clean Light**, and **Vice Neon** presets, plus per-token **Custom** color overrides persisted in `settings.json`.
+- **Appearance & Theme Customizer (`areyoulowbattery/theme_dialog.py`)**:
+  - Interactive dialog with preset cards, 8 color pickers (`QColorDialog`) for window, cards, buttons/accent, borders, and each battery bar state, plus a live tray icon preview.
+- **Full UI & Tray Coverage**:
+  - Applied active themes live across `BatteryPopup`, `DeviceCard`, `RoundedBatteryBar`, single & multi-device tray icons (including filled inner disc for Light Mode legibility), context menus, `DeviceDiscoveryDialog`, `UpdateDialog`, and rename/type/protocol dialogs.
+
+### 🌐 i18n, PT-BR & Updater Improvements (PR #38, PR #39)
+- **Formatted Release Notes (`areyoulowbattery/updater.py`)**:
+  - `UpdateDialog` now renders release notes as formatted Markdown (`setMarkdown()`) with clickable links (`setOpenExternalLinks(True)`).
+- **PT-BR & UI Polish**:
+  - Localized charging ETA strings (`format_eta()`), fixed mnemonic `&` escaping in menus/buttons, and enabled word-wrapping on PT-BR discovery banners and empty-state labels.
+
+### 🧪 QA & Test Isolation (#31)
+- Isolated `test_game_mode_polling_suppresses_hardware_queries` from host Bluetooth/`sysfs` devices.
+- Added automated theme, customizer, Markdown updater, and cross-language (`en_US` / `pt_BR`) × 3-theme UI tests (**121/121 tests passing**).
+
+---
+
 ## [v0.6.3] — 2026-11-30 — Sleep-Guard Timer Fix, Debian `.deb` Package & AUR Recipe
 
 ### 🐛 Bug Fixes (PR #35)
