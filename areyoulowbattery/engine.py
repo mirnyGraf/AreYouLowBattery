@@ -915,6 +915,7 @@ class BatteryEngine:
         for name, dev_list in candidates.items():
             best_profile = None
             best_status = None
+            did_hardware_query = False
 
             # Zero-energy passive sleep guard:
             # If the device was confirmed asleep/offline within the last 5 minutes (300s)
@@ -942,6 +943,7 @@ class BatteryEngine:
                     best_profile, best_status = r_prof, r_stat
 
             if best_status is None:
+                did_hardware_query = True
                 for profile, dev in dev_list:
                     try:
                         handler = get_handler(profile.protocol)
@@ -968,10 +970,11 @@ class BatteryEngine:
                             )
 
             if best_profile and best_status:
-                if name not in self._recent_queries or self._recent_queries[name][1] is not best_status:
+                if did_hardware_query or name not in self._recent_queries or self._recent_queries[name][1] is not best_status:
                     self._recent_queries[name] = (best_profile, best_status, time.time())
                 if not best_status.is_connected:
-                    self._offline_devices[name] = (best_status, time.time())
+                    if did_hardware_query or name not in self._offline_devices:
+                        self._offline_devices[name] = (best_status, time.time())
                 else:
                     self._offline_devices.pop(name, None)
 
