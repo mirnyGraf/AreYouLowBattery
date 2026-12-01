@@ -405,7 +405,8 @@ class UpdateDialog(QDialog):
 
         self.notes_browser = QTextBrowser()
         body_text = self.release_info.get("body", "").strip() or tr("updater.dialog.no_notes")
-        self.notes_browser.setPlainText(body_text)
+        self.notes_browser.setMarkdown(body_text)
+        self.notes_browser.setOpenExternalLinks(True)
         self.notes_browser.setFixedHeight(160)
         layout.addWidget(self.notes_browser)
 
