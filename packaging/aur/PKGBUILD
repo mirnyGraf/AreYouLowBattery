@@ -1,6 +1,6 @@
 # Maintainer: Ryan <https://github.com/ryan-mant/AreYouLowBattery>
 pkgname=areyoulowbattery-bin
-pkgver=0.6.3
+pkgver=0.7.0
 pkgrel=1
 pkgdesc="Lightweight battery monitor & system tray for wireless gaming peripherals"
 arch=('x86_64')
