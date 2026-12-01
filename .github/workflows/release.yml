@@ -63,6 +63,8 @@ jobs:
           chmod +x dist/areyoulowbattery/areyoulowbattery
           ./dist/areyoulowbattery/areyoulowbattery --help
           tar -czf dist/areyoulowbattery-linux-x86_64.tar.gz -C dist areyoulowbattery
+          chmod +x packaging/linux/build_deb.sh
+          bash packaging/linux/build_deb.sh dist/areyoulowbattery
           rm -rf dist/areyoulowbattery build
 
           # 2. Legacy single-file binary for backwards-compatible auto-updater
@@ -144,6 +146,7 @@ jobs:
             release_assets/areyoulowbattery
             release_assets/areyoulowbattery-linux-x86_64
             release_assets/areyoulowbattery-linux-x86_64.tar.gz
+            release_assets/*.deb
             release_assets/AreYouLowBattery-Windows-Setup.exe
             release_assets/areyoulowbattery-windows-x64.zip
             rules/99-areyoulowbattery.rules
