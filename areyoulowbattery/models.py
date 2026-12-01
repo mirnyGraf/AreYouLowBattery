@@ -32,11 +32,12 @@ class BatteryStatus:
     def format_eta(self) -> Optional[str]:
         if not self.is_charging or not self.eta_seconds or self.eta_seconds <= 0:
             return None
+        from areyoulowbattery.i18n import tr
         mins = max(1, round(self.eta_seconds / 60))
         if mins >= 60:
             h, m = divmod(mins, 60)
-            return f"~{h}h {m}m to 100%" if m else f"~{h}h to 100%"
-        return f"~{mins} min to 100%"
+            return tr("eta.hours_minutes", h=h, m=m) if m else tr("eta.hours", h=h)
+        return tr("eta.minutes", mins=mins)
 
 @dataclass
 class DeviceMatch:
