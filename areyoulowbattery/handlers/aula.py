@@ -1,3 +1,4 @@
+import os
 import sys
 import time
 from pathlib import Path
@@ -48,12 +49,12 @@ class AulaHandler(BaseProtocolHandler):
                     details="Cached: AULA unavailable",
                 )
 
-            self._cache[key] = (time.monotonic(), status)
+            self._cache[key] = (now, status)
             return status
 
     def _query_battery(self, dev: HidrawDevice) -> BatteryStatus:
 
-        driver_path = Path.home() / "projects" / "aula-f75-hub"
+        driver_path = Path(os.environ.get("AULA_DRIVER_PATH", str(Path.home() / "projects" / "aula-f75-hub"))).expanduser()
 
         if not driver_path.is_dir():
             return BatteryStatus(
