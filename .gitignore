@@ -11,3 +11,9 @@ captures/
 .vscode/
 .pytest_cache/
 *.spec
+
+# Local development files
+*.bak
+.venv/
+__pycache__/
+.pytest_cache/

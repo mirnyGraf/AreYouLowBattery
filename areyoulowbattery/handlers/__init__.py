@@ -12,6 +12,8 @@ from areyoulowbattery.handlers.hyperx import HyperXHandler
 from areyoulowbattery.handlers.yjx import YjxHandler
 from areyoulowbattery.handlers.gamesir import GamesirHandler
 
+from areyoulowbattery.handlers.aula import AulaHandler
+
 HANDLER_REGISTRY: Dict[str, Type[BaseProtocolHandler]] = {
     "compx_v1": CompXHandler,
     "actions_v1": ActionsHandler,
@@ -25,6 +27,7 @@ HANDLER_REGISTRY: Dict[str, Type[BaseProtocolHandler]] = {
     "yjx_v1": YjxHandler,
     "gamesir_v1": GamesirHandler,
     "generic_hid": GenericHidHandler,
+    "aula_v1": AulaHandler,
 }
 
 

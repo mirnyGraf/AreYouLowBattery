@@ -1,0 +1,12 @@
+[Unit]
+Description=Peripheral Battery Monitor
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/AreYouLowBattery
+ExecStart=%h/projects/AreYouLowBattery/.venv/bin/python battery_daemon.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

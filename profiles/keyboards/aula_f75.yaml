@@ -1,0 +1,9 @@
+name: "AULA F75"
+category: "keyboard"
+icon: "⌨️"
+match:
+  vendor_id: "0x3554"
+  product_id: "0xfa09"
+  interface_number: 1
+protocol: "aula_v1"
+config: {}

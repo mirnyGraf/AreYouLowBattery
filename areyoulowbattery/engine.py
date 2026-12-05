@@ -319,10 +319,13 @@ class BatteryEngine:
         """
         Anti-jitter filter for discharging peripherals:
         Suppresses momentary upward voltage spikes caused by RGB LEDs turning off (voltage sag bounce).
-        Allows immediate downward updates, staleness resets (> 3 min), charging updates, the first
-        reading after unplugging the charger (was_charging), or sustained (> 60s) higher readings
+        Allows immediate downward updates, staleness resets (> 15 min), charging updates, the first
+        reading after unplugging the charger (was_charging), or sustained (>= 300s) higher readings
         from external chargers.
         """
+        if not status.is_connected:
+            self._smoothed_levels.pop(key, None)
+
         if (
             status.percentage is None
             or not status.is_connected
@@ -358,8 +361,8 @@ class BatteryEngine:
             hist["was_charging"] = status.is_charging
             return status
 
-        # If the device was off or disconnected for > 3 minutes, accept fresh reading
-        if now - last_ts > 180.0:
+        # If the device was off or disconnected for > 15 minutes, accept fresh reading
+        if now - last_ts > 900.0:
             hist["level"] = raw_pct
             hist["timestamp"] = now
             hist["spike_val"] = None
@@ -377,9 +380,9 @@ class BatteryEngine:
             return status
 
         # Upward spike while discharging (e.g. RGB LEDs turned off -> voltage bounce):
-        # Only accept if sustained continuously for >= 60 seconds (external wall charging)
-        if hist.get("spike_val") == raw_pct:
-            if now - (hist.get("spike_ts") or now) >= 60.0:
+        # Only accept if sustained continuously for >= 300 seconds (external wall charging)
+        if hist.get("spike_val") is not None and abs(hist["spike_val"] - raw_pct) <= 1:
+            if now - (hist.get("spike_ts") or now) >= 300.0:
                 hist["level"] = raw_pct
                 hist["timestamp"] = now
                 hist["spike_val"] = None
@@ -1126,4 +1129,47 @@ class BatteryEngine:
             if not merged:
                 deduped.append((prof, stat))
 
+        try:
+            _export_panel_status(deduped)
+        except OSError:
+            pass
+
         return deduped
+
+
+def _export_panel_status(results):
+    import json
+    import os
+    import time
+    import tempfile
+    from pathlib import Path
+
+    directory = Path.home() / ".cache" / "areyoulowbattery"
+    directory.mkdir(parents=True, exist_ok=True)
+
+    data = {
+        "updated_at": time.time(),
+        "devices": [
+            {
+                "name": profile.name,
+                "category": profile.category.value,
+                "battery": status.percentage,
+                "connected": status.is_connected,
+                "charging": status.is_charging,
+            }
+            for profile, status in results
+        ],
+    }
+
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", dir=directory, delete=False
+        ) as file:
+            temporary = file.name
+            json.dump(data, file)
+
+        os.replace(temporary, directory / "battery-status.json")
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)

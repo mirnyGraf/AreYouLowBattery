@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Peripheral Battery
+Name[ru]=Мониторинг заряда устройств
+Comment=Мониторинг заряда мыши AJAZZ и клавиатуры AULA
+Exec=sh -c "systemctl --user start peripheral-battery.service && gnome-extensions enable peripheral-battery@local"
+Icon=battery-good-charging
+Terminal=false
+Type=Application
+Categories=Utility;System;
+Keywords=Battery;AJAZZ;AULA;

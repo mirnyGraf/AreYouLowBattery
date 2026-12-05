@@ -1,0 +1,7 @@
+{
+  "uuid": "peripheral-battery@local",
+  "name": "Peripheral Battery",
+  "description": "AJAZZ and AULA battery indicators",
+  "shell-version": ["50"],
+  "version": 1
+}
