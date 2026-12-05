@@ -17,3 +17,4 @@ captures/
 .venv/
 __pycache__/
 .pytest_cache/
+.aula-driver/
