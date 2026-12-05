@@ -30,11 +30,31 @@ def load_state(engine):
         data = json.loads(STATE_FILE.read_text())
         now = time.time()
 
-        engine._smoothed_levels = {
-            key: value
-            for key, value in data.items()
-            if 0 <= now - value["timestamp"] <= STATE_TTL
-        }
+        if not isinstance(data, dict):
+            raise ValueError("Invalid filter state")
+
+        restored = {}
+        for key, value in data.items():
+            if not isinstance(value, dict):
+                continue
+            timestamp = value.get("timestamp")
+            level = value.get("level")
+            spike = value.get("spike_val")
+            spike_ts = value.get("spike_ts")
+            if (
+                type(timestamp) not in (int, float)
+                or not 0 <= now - timestamp <= STATE_TTL
+                or type(level) is not int or not 0 <= level <= 100
+                or type(value.get("was_charging")) is not bool
+                or (spike is not None and (
+                    type(spike) is not int or not 0 <= spike <= 100
+                    or type(spike_ts) not in (int, float)
+                    or not 0 <= now - spike_ts <= STATE_TTL
+                ))
+            ):
+                continue
+            restored[key] = value
+        engine._smoothed_levels = restored
 
         logger.info(
             "Restored filter state: %s devices",
