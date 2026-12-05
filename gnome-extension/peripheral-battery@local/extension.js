@@ -12,6 +12,7 @@ export default class BatteryExtension extends Extension {
 
     enable() {
         this._alerts = new Map();
+        this._lastUpdate = null;
 
         this._indicator = new PanelMenu.Button(
             0.0, 'Peripheral Battery', false
@@ -93,6 +94,9 @@ export default class BatteryExtension extends Extension {
             if (Date.now() / 1000 - data.updated_at > 600)
                 throw new Error('Data expired');
 
+            if (this._lastUpdate === data.updated_at)
+                return;
+
             const devices = data.devices.filter(
                 d => d.category === 'mouse'
                   || d.category === 'keyboard'
@@ -139,7 +143,11 @@ export default class BatteryExtension extends Extension {
                     new St.Label({text: '🔋 —'})
                 );
 
+            this._lastUpdate = data.updated_at;
         } catch (error) {
+            if (this._lastUpdate === 'unavailable')
+                return;
+            this._lastUpdate = 'unavailable';
             this._panel.destroy_all_children();
             this._indicator.menu.removeAll();
 
