@@ -34,7 +34,14 @@ git -C "$driver" checkout --detach "$revision"
 if [[ ! -x .venv/bin/python ]]; then
     python3 -m venv .venv
 fi
-.venv/bin/python -m pip install 'PyYAML>=6.0'
+if .venv/bin/python -m pip --version >/dev/null 2>&1; then
+    .venv/bin/python -m pip install 'PyYAML>=6.0'
+elif command -v uv >/dev/null 2>&1; then
+    uv pip install --python .venv/bin/python 'PyYAML>=6.0'
+else
+    .venv/bin/python -m ensurepip --upgrade
+    .venv/bin/python -m pip install 'PyYAML>=6.0'
+fi
 .venv/bin/python -c 'from areyoulowbattery.engine import BatteryEngine; BatteryEngine()'
 
 echo "The following udev rules grant the active desktop user access to the matching mouse and keyboard HID interfaces, including keyboard input reports."
