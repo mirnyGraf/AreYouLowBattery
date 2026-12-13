@@ -92,16 +92,17 @@ def main():
         started = time.monotonic()
 
         try:
-            devices = engine.poll_all_devices()
+            devices = engine.poll_all_devices(force=True)
             save_state(engine)
 
             for profile, status in devices:
                 logger.info(
-                    "%s: %s%% | connected=%s | charging=%s",
+                    "%s: %s%% | connected=%s | charging=%s | details=%s",
                     profile.name,
                     status.percentage,
                     status.is_connected,
                     status.is_charging,
+                    status.details,
                 )
 
         except Exception:
