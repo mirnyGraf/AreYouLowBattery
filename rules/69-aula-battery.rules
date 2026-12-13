@@ -1,2 +1,2 @@
-# Both interfaces are needed by the AULA driver KeyGuard.
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="fa09", TAG+="uaccess"
+# Battery protocol on interface 01 (shared with other input reports).
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="fa09", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
