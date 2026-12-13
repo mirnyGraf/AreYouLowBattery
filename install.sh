@@ -20,17 +20,6 @@ if systemctl --user is-active --quiet areyoulowbattery.service ||
     exit 1
 fi
 cd "$root"
-driver="$root/.aula-driver"
-revision="$(tr -d '[:space:]' < aula-driver-version.txt)"
-[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid driver revision" >&2; exit 1; }
-if [[ ! -d "$driver" ]]; then
-    git clone https://github.com/bakiakyol/aula-f75-hub.git "$driver"
-fi
-[[ -d "$driver/.git" ]] || { echo "Invalid driver directory" >&2; exit 1; }
-[[ -z "$(git -C "$driver" status --porcelain)" ]] || { echo "Driver has local changes" >&2; exit 1; }
-git -C "$driver" fetch origin "$revision"
-git -C "$driver" checkout --detach "$revision"
-
 if [[ ! -x .venv/bin/python ]]; then
     python3 -m venv .venv
 fi
@@ -45,7 +34,7 @@ fi
 .venv/bin/python -c 'from areyoulowbattery.engine import BatteryEngine; BatteryEngine()'
 
 echo "The following udev rules grant the active desktop user access to the matching mouse and keyboard HID interfaces, including keyboard input reports."
-echo "This is needed for battery polling and AULA KeyGuard. No global input-group changes are made."
+echo "Native battery polling uses only the validated vendor interfaces. No global input-group changes are made."
 sudo -v
 systemctl --user stop peripheral-battery.service
 gnome-extensions disable peripheral-battery@local 2>/dev/null || true
@@ -59,8 +48,7 @@ install -d "$ext" "$HOME/.config/systemd/user" "$HOME/.local/share/applications"
 install -m 0644 gnome-extension/peripheral-battery@local/{metadata.json,extension.js} "$ext/"
 install -m 0644 systemd/peripheral-battery.service "$HOME/.config/systemd/user/"
 install -m 0644 desktop/peripheral-battery.desktop "$HOME/.local/share/applications/"
-install -d "$HOME/.config/systemd/user/peripheral-battery.service.d"
-printf '[Service]\nEnvironment=AULA_DRIVER_PATH=%%h/projects/AreYouLowBattery/.aula-driver\n' > "$HOME/.config/systemd/user/peripheral-battery.service.d/driver.conf"
+rm -f -- "$HOME/.config/systemd/user/peripheral-battery.service.d/driver.conf"
 systemctl --user daemon-reload
 # Installation does not start polling or enable autostart.
 echo "Installed. Reconnect USB receivers if necessary."
