@@ -14,6 +14,8 @@ from areyoulowbattery.handlers.gamesir import GamesirHandler
 
 from areyoulowbattery.handlers.aula import AulaHandler
 
+from areyoulowbattery.handlers.native_hid import NativeAulaHandler, NativeAjazzHandler
+
 HANDLER_REGISTRY: Dict[str, Type[BaseProtocolHandler]] = {
     "compx_v1": CompXHandler,
     "actions_v1": ActionsHandler,
@@ -28,6 +30,8 @@ HANDLER_REGISTRY: Dict[str, Type[BaseProtocolHandler]] = {
     "gamesir_v1": GamesirHandler,
     "generic_hid": GenericHidHandler,
     "aula_v1": AulaHandler,
+    "aula_native": NativeAulaHandler,
+    "ajazz_native": NativeAjazzHandler,
 }
 
 
