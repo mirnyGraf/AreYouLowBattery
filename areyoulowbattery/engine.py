@@ -1103,7 +1103,8 @@ class BatteryEngine:
                 continue
 
             key = f"{prof.name}:{prof.match.vendor_id:04x}:{prof.match.product_id or 0:04x}"
-            filtered_stat = self._filter_battery_jitter(key, stat)
+            filtered_stat = (stat if prof.protocol in ('aula_native', 'ajazz_native')
+                             else self._filter_battery_jitter(key, stat))
             smoothed.append((prof, filtered_stat))
 
         # Deduplicate multiple endpoints of the exact same physical peripheral (e.g. 2.4G dongle + wired USB mode of same keyboard)
