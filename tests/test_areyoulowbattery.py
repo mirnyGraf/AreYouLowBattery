@@ -1809,16 +1809,18 @@ class TestAreYouLowBattery(unittest.TestCase):
             if os.path.exists(cache_file):
                 os.remove(cache_file)
 
-    def test_yjx_profile_loads_and_protocol_registered(self):
+    def test_ajazz_native_profile_loads_and_protocol_registered(self):
         profiles = [p for p in load_all_profiles() if p.match.vendor_id == 0xA8A5]
         self.assertEqual(len(profiles), 1)
         prof = profiles[0]
-        self.assertEqual(prof.protocol, "yjx_v1")
+        self.assertEqual(prof.protocol, "ajazz_native")
         self.assertIn(prof.protocol, HANDLER_REGISTRY)
         self.assertEqual(prof.match.product_ids, [0x2255])
         self.assertEqual(prof.match.interface_number, 2)
         self.assertEqual(prof.category, DeviceCategory.MOUSE)
-        self.assertIsNotNone(get_handler(prof.protocol))
+        from areyoulowbattery.handlers.native_hid import NativeAjazzHandler
+        self.assertIsInstance(get_handler(prof.protocol), NativeAjazzHandler)
+        self.assertIsInstance(get_handler("yjx_v1"), YjxHandler)
 
     def test_yjx_passive_heartbeat_parses_level(self):
         handler = YjxHandler()
